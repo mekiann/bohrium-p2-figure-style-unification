@@ -5,6 +5,8 @@
     "<asset-id>": {
       "description": "what the object is",
       "source": "case asset file / reference figure / drawing recipe in style_spec.iconography",
+      "source_file": "supplied asset file name, or null if drawn from recipe; embed supplied files unchanged, do not redraw",
+      "sha256": "SHA-256 of source_file from inventory.json, or null",
       "role_color": "#0072b2",
       "drawing_recipe": "shape, fill, outline, relative size - identical in every figure"
     }
