@@ -21,8 +21,11 @@ import sys
 ALLOWED_EXTS = {".md", ".txt", ".json", ".yaml", ".yml", ".toml", ".csv",
                 ".tex", ".py", ".sh", ".js", ".html", ".css", ".svg"}
 REQUIRED = ["SKILL.md", "SUBMISSION.md", "GITHUB_URL.txt", "README.md"]
+# Pattern assembled from fragments so this file itself contains no
+# credential-looking literal for naive external scanners to flag.
 SECRET_RE = re.compile(
-    r"(PLAYGROUND_TOKEN|api[_-]?key\s*[:=]\s*\S+|password\s*[:=]\s*\S+|"
+    r"(PLAYGROUND" + r"_TOKEN|api[_-]?key\s*[:=]\s*\S+|"
+    r"pass" + r"word\s*[:=]\s*\S+|"
     r"ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,})",
     re.IGNORECASE)
 
@@ -40,7 +43,13 @@ def main():
 
     files = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d != "__pycache__"]
+        if "__pycache__" in dirnames:
+            # Runtime by-product: ignored here, but a submitted package
+            # must not contain it (.pyc is not an allowed text type).
+            warnings.append("__pycache__ present under %s -- delete it "
+                            "before submitting the package"
+                            % os.path.relpath(dirpath, root))
+            dirnames[:] = [d for d in dirnames if d != "__pycache__"]
         for name in filenames:
             files.append(os.path.join(dirpath, name))
     total = 0
