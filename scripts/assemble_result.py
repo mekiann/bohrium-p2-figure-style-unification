@@ -23,6 +23,7 @@ Stdlib only.
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -51,7 +52,10 @@ def main():
     args = ap.parse_args()
 
     case = load_json(args.case) or {}
-    case_id = case.get("case_id") or case.get("id")
+    case_id = (case.get("case_id") or case.get("id")
+               or (case.get("case") or {}).get("case_id")
+               or (case.get("case") or {}).get("id")
+               or (case.get("meta") or {}).get("case_id"))
     contract = case.get("output_contract") or {}
     consistency = load_json(args.consistency)
     change_log = load_json(args.change_log)
@@ -62,6 +66,8 @@ def main():
     os.makedirs(args.out_dir, exist_ok=True)
     present = [os.path.relpath(p, args.out_dir)
                for p in list_files(args.out_dir)]
+    if "result.json" not in present:
+        present.append("result.json")  # this script is about to write it
     figures = [p for p in present
                if os.path.splitext(p)[1].lower() in FIGURE_EXTS]
 
@@ -111,25 +117,77 @@ def main():
     }
 
     # Honor the case output_contract: ensure every required field exists.
-    required = []
-    if isinstance(contract, dict) and contract:
-        required = contract.get("required_fields") or contract.get("required")
+    # Contract shapes seen in the wild: a plain list of field names; a dict
+    # with required_fields/required/output_fields; a fields dict; a dict
+    # whose keys are the fields; and/or required_outputs naming files.
+    required, required_files = [], []
+    if isinstance(contract, list):
+        required = contract
+    elif isinstance(contract, dict) and contract:
+        for key in ("required_fields", "required", "output_fields",
+                    "result_fields"):
+            if isinstance(contract.get(key), list):
+                required = contract[key]
+                break
         if not required and isinstance(contract.get("fields"), dict):
             required = list(contract["fields"].keys())
-        if not required:
+        if not required and isinstance(contract.get("fields"), list):
+            required = contract["fields"]
+        for key in ("required_outputs", "required_files", "output_files",
+                    "files"):
+            if isinstance(contract.get(key), list):
+                required_files = contract[key]
+                break
+        if not required and not required_files:
             required = [k for k in contract.keys()
                         if k not in ("description", "notes")]
+    # Entries that look like file names are delivery checks, not fields.
+    ident = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+    fields = []
+    for entry in required or []:
+        if isinstance(entry, str) and ident.match(entry):
+            fields.append(entry)
+        elif isinstance(entry, str):
+            required_files.append(entry)
+    # Synonym contract keys filled from the same real artifacts.
+    synonyms = {
+        "figures": result["outputs"]["figures"],
+        "figure_files": result["outputs"]["figures"],
+        "output_figures": result["outputs"]["figures"],
+        "files": result["outputs"]["all_files"],
+        "deliverables": result["outputs"]["all_files"],
+        "style_config": result["style_spec"],
+        "style_configuration": result["style_spec"],
+        "mapping": result["asset_mapping"],
+        "consistency_report": result["consistency"],
+        "change_log": result["changes"],
+        "inventory": result["input_inventory"],
+    }
     unfilled = []
-    for field in required or []:
+    for field in fields:
         if field not in result:
-            result[field] = None
-            unfilled.append(field)
+            if field in synonyms and synonyms[field] is not None:
+                result[field] = synonyms[field]
+            else:
+                result[field] = None
+                unfilled.append(field)
     if unfilled:
         result["unfilled_contract_fields"] = unfilled
         if status == "complete":
             result["status"] = "partial"
         print("WARN: contract fields left null (fill from case): %s"
               % ", ".join(unfilled))
+    missing_files = [f for f in required_files
+                     if isinstance(f, str)
+                     and os.path.basename(f) not in
+                     {os.path.basename(p) for p in present}
+                     and f not in present]
+    if missing_files:
+        result["missing_contract_files"] = missing_files
+        if result["status"] == "complete":
+            result["status"] = "partial"
+        print("WARN: contract files missing from output dir: %s"
+              % ", ".join(missing_files))
 
     out_path = os.path.join(args.out_dir, "result.json")
     with open(out_path, "w", encoding="utf-8") as fh:
