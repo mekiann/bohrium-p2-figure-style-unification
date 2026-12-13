@@ -13,7 +13,8 @@ in the figure brief; a figure with an open FAIL is regenerated or reported in
       outline, relative size) and looks like the same object in the other
       figures (compare side by side).
 - [ ] Supplied asset files were actually used/matched, not redrawn into a
-      different object.
+      different object; in SVG output the supplied file is embedded
+      unchanged (source_file + SHA-256 recorded in `asset_mapping.json`).
 
 ## B. Series style unity （画法、配色、字体统一）
 - [ ] Only palette colors appear; same category = same color as other figures.
@@ -41,7 +42,11 @@ in the figure brief; a figure with an open FAIL is regenerated or reported in
 
 ## E. Delivery （交付要求）
 - [ ] Files actually generated and present in `/app/output` (editable SVG
-      plus PNG preview where the case requires), named in series order.
+      plus PNG preview where the case requires), named in series order —
+      or exactly as the `output_contract` names them.
+- [ ] PNG previews rendered from the final SVGs at the required size/DPI;
+      dimensions verified; no tofu/missing-glyph boxes (CJK labels need a
+      CJK-capable font in the locked stack).
 - [ ] `style_spec.json` + `asset_mapping.json` delivered and sufficient to
       style a new figure without re-deriving anything.
 - [ ] `result.json` has `case_id` and every `output_contract` field;
