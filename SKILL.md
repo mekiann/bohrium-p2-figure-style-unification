@@ -5,7 +5,7 @@ description: Unify the visual style of a series of scientific figures — same o
 
 # Figure Series Style Unification — lock tokens, map assets, verify every figure
 
-**Version 1.0** (2026-12-11). The core idea: consistency is not achieved by
+**Version 1.1** (2026-12-12; pre-submission audit pass). The core idea: consistency is not achieved by
 asking a model to "keep the style consistent" in each prompt. It is achieved
 by (1) extracting/locking the style as machine-readable **tokens**
 (`style_spec.json`), (2) locking **which designated object appears where, how
@@ -50,13 +50,24 @@ before generating anything. Budget: ~64 model requests / 900 s — the scripts
 cost no model calls; spend model budget on generation + visual verification,
 not on re-deriving style in prose.
 
+**Script paths:** every `scripts/…` / `resources/…` path below is relative
+to this skill's directory (the directory containing this `SKILL.md`, mounted
+at `/skills/weekly-skill` on the platform) — not to `/app/work`. Resolve it
+once (`SKILL_DIR=/skills/weekly-skill`, or wherever `SKILL.md` actually is)
+and invoke `python3 "$SKILL_DIR/scripts/inventory.py" …`, or `cd` there
+first. Never write outputs into the skill directory; work/output paths stay
+absolute (`/app/work`, `/app/output`).
+
 ## Workflow
 
 ### Step 0 — Discover the input (never assume)
 
-1. Read `/input/case.json` and `task.md`. Record `case_id` (`case_id`, else
-   `id`) and the full `output_contract` — required fields, file formats,
-   counts, sizes. Never guess them.
+1. Read `/input/case.json` and the task description (`/input/task.md` if
+   present, else `task.md` in the work/input directory — locate it, do not
+   assume one path). Record `case_id` (`case_id`, else `id`) and the full
+   `output_contract` — required fields, file formats, counts, sizes, exact
+   output file names if given. Never guess them; if the contract names
+   files, those names win over the `fig01-…` convention below.
 2. Inventory everything the case points to:
 
 ```bash
@@ -99,6 +110,24 @@ python3 scripts/style_tokens.py extract --input <reference.svg|dir> \
 python3 scripts/style_tokens.py validate --spec /app/work/style_spec.json
 ```
 
+**Raster reference figures (PNG/JPEG):** `extract` reads SVG only. For a
+raster reference, transcribe the tokens by inspection instead: sample the
+dominant flat colors (image tool / eyedropper values, snapped to the nearest
+published palette color when within a few ΔE), estimate the typeface class
+and relative size tiers from the image, note stroke weights, panel-label
+style/position, canvas aspect and margins — then write the same
+`style_spec.json` shape from the template and `validate` it. Record
+`"source": {"extracted_from": […], "note": "raster reference, transcribed
+by inspection; colors sampled, font matched by class"}` so the provenance
+is honest. Do not claim mechanical extraction you did not do.
+
+**CJK labels:** if any label contains Chinese/Japanese/Korean text, the
+locked font stack must include a CJK-capable family (e.g. `Arial, "Noto
+Sans CJK SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif`) in
+every figure — a Latin-only family renders tofu boxes in PNG previews even
+though the SVG text is correct. Check glyph coverage on the first rendered
+preview before producing the rest.
+
 A locked spec must contain: categorical palette + **role colors** (same
 category/object = same hex in every figure), grays, background, text/axis
 colors; one font family with size tiers (title > panel label > axis/section
@@ -119,7 +148,13 @@ letter, designated assets with **exact counts**, preserve list (texts,
 values, node counts, layout orientation, connections), changes allowed
 (palette/font/strokes/panel label/margins). Plus a global `assets` table:
 description, source (case asset file / reference / recipe), role color,
-drawing recipe. This file is the contract for both generation and
+drawing recipe. **When the case supplies an asset file, reuse that file
+itself** — embed it unchanged in SVG output (`<image>` with the file copied
+alongside, or a data URI when a self-contained SVG is required) or attach
+it to the image-model call; redrawing a supplied asset from a description
+is how "素材用对" is lost. Record `source_file` and its SHA-256 (from the
+inventory) in the assets table so reuse is auditable. This file is the
+contract for both generation and
 verification — if the case says an object appears twice, the mapping says
 twice, the prompt says "exactly 2", and verification counts 2.
 
@@ -172,6 +207,17 @@ afterwards — fonts and sizes are then exact by construction and mechanically
 auditable. For data charts, always plot (Route C) rather than asking an image
 model to draw bars/axes — values must be exact.
 
+**PNG previews (when the contract requires them):** render from the final
+SVG, never re-generate. Probe for a renderer in this order and use the
+first that exists: `rsvg-convert`, `inkscape`, Python `cairosvg`,
+`matplotlib` (for plotted figures, `savefig` both formats from the same
+figure object). Render at the contract's size/DPI (default: ≥2× the SVG
+pixel size, white background unless the spec says otherwise), then verify
+each PNG's dimensions and that no label rendered as tofu/missing-glyph
+boxes. If no renderer is available, deliver the SVG, state the missing
+preview plainly in `result.json` limitations, and never fake a PNG by
+renaming another file.
+
 ### Step 5 — Verify (mechanical first, then visual; loop until clean)
 
 ```bash
@@ -216,8 +262,12 @@ python3 scripts/assemble_result.py --out-dir /app/output \
 It lists files actually present, derives status from the consistency verdict
 (never invents a PASS), and surfaces any `output_contract` field it could not
 fill as null + `unfilled_contract_fields` — fill those from the case before
-finishing. Final check: every required output exists, `result.json` parses,
-`case_id` matches the case.
+finishing. It understands the common contract shapes (a field list, or
+`required_fields` / `fields` / synonym keys such as `figures`,
+`style_config`, `consistency_report`) and flags contract-named files that
+are missing from the output directory as `missing_contract_files` — resolve
+those before finishing too. Final check: every required output exists,
+`result.json` parses, `case_id` matches the case.
 
 ## Decision rules & edge cases
 
