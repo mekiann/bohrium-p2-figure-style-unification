@@ -97,7 +97,14 @@ Author-made sample (invented values, labelled SAMPLE): three figures in
 clashing styles audited **FAIL** before restyling (7 fails, 10 warnings) and
 **0 fails** after (2 accessibility warnings remain and are documented, not
 hidden); text/element preservation verified per figure; token extraction on
-the unified series recovers the locked palette/font/tiers. Details and exact
+the unified series recovers the locked palette/font/tiers. A 2026-12-12
+pre-submission audit re-ran the full pipeline outside the package
+(preflight PASS, 38 files; before FAIL 7/10, after 0 fails/2 warnings,
+outputs byte-identical to `examples/output/`) and hardened script-path
+resolution under the platform mount, raster-reference transcription, CJK
+font stacks, verbatim supplied-asset embedding, PNG-preview rendering, and
+`assemble_result.py` handling of variant `output_contract` shapes (tested
+against three constructed contract shapes). Details and exact
 numbers in `examples/minimal-example.md` and `SUBMISSION.md`. No official
 platform case was available locally, so image-model generation itself is
 specified and templated but was not exercised end-to-end here.
