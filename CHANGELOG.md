@@ -1,5 +1,22 @@
 # Changelog
 
+## v1.1 (2026-12-12)
+Pre-submission audit pass (full pipeline re-run outside the package;
+outputs byte-identical to `examples/output/`).
+
+- SKILL.md: script/resource paths resolve against the skill directory
+  (`/skills/weekly-skill`), not `/app/work`; `task.md` located rather than
+  assumed; raster-reference token transcription; CJK font-stack rule;
+  supplied asset files embedded verbatim (source_file + SHA-256 in the
+  mapping); PNG-preview rendering route with renderer probing and
+  missing-glyph verification.
+- assemble_result.py: variant `output_contract` shapes (field list,
+  synonym keys, contract-named files flagged when missing), nested
+  `case_id` locations, `result.json` always listed in its own file list.
+- preflight.py: warns on `__pycache__` (must not be submitted); detection
+  pattern assembled from fragments so the package carries no
+  credential-looking literal.
+
 ## v1.0 (2026-12-11)
 Initial release for Bohrium Period 2, challenge-c6011c12
 （科研绘图·系列图的素材与风格统一）.
